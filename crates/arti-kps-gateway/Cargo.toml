@@ -1,0 +1,61 @@
+[package]
+name = "arti-kps-gateway"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT OR Apache-2.0"
+description = "Gateway that lets browser Tor clients reach relays: TCP tunnels and directory snapshots over KPS"
+publish = false
+
+[dependencies]
+# Arti crates
+arti-client = { path = "../arti-client", version = "0.48.0", features = ["tokio", "native-tls", "experimental-api"] }
+tor-checkable = { path = "../tor-checkable", version = "0.48.0" }
+tor-circmgr = { path = "../tor-circmgr", version = "0.48.0" }
+tor-netdir = { path = "../tor-netdir", version = "0.48.0" }
+tor-netdoc = { path = "../tor-netdoc", version = "0.48.0" }
+tor-rtcompat = { path = "../tor-rtcompat", version = "0.48.0", features = ["tokio", "native-tls"] }
+tor-consdiff = { path = "../tor-consdiff", version = "0.48.0" }
+tor-dircommon = { path = "../tor-dircommon", version = "0.48.0" }
+tor-llcrypto = { path = "../tor-llcrypto", version = "0.48.0" }
+
+# KPS transport (QUIC + WebRTC on one UDP port)
+kps = { git = "https://github.com/ethereum/kps", tag = "libs/rust/v0.3.1" }
+
+# HTTP over KPS streams (PROTOCOL.md: KPS-HTTP/1)
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+axum = "0.8"
+tower = { version = "0.5", features = ["util"] }
+bytes = "1"
+
+# Mirroring the hash-addressed object tree from a GitHub branch. native-tls so
+# the binary carries one TLS stack, the same one arti-client is built against.
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json", "stream"] }
+
+# External
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+json5 = "1"
+dirs = "6"
+rand = "0.9"
+humantime = "2"
+futures = "0.3"
+async-compression = { version = "0.4", features = ["futures-io", "zlib", "xz", "zstd"] }
+base64ct = { version = "1", features = ["alloc"] }
+sha3 = "0.10"
+digest = "0.10"
+hex = "0.4"
+zip = { version = "9.0.0", default-features = false }
+zstd = "0.13"
+
+# Raising the open-file limit at startup (see main.rs raise_nofile_limit).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# NOTE: the rtc [patch] that kps needs lives in the workspace root Cargo.toml.

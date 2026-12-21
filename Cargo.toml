@@ -86,6 +86,10 @@ members = [
 
     "crates/arti-rpc-client-core",
 
+    "crates/arti-anon-rpc-worker",
+    "crates/arti-kps-gateway",
+    "crates/arti-kps-gateway-bench",
+
     "maint/fixup-features",
     "maint/keygen-client-auth-test",
     "maint/keygen-openssh-test",
@@ -170,3 +174,13 @@ opt-level = 1
 debug = 2
 strip = "none"
 
+
+# arti-kps-gateway reaches browsers over KPS, whose WebRTC transport runs on a
+# patched copy of webrtc-rs's sans-I/O `rtc` core kept on a branch of the kps
+# repository. These four entries mirror kps's own libs/rust/Cargo.toml and
+# have to move with the kps version the gateway pins.
+[patch.crates-io]
+rtc = { git = "https://github.com/ethereum/kps.git", rev = "935135b09a1b0150d34b59d6df30326e5fa59ed2" }
+rtc-sctp = { git = "https://github.com/ethereum/kps.git", rev = "935135b09a1b0150d34b59d6df30326e5fa59ed2" }
+rtc-dtls = { git = "https://github.com/ethereum/kps.git", rev = "935135b09a1b0150d34b59d6df30326e5fa59ed2" }
+rtc-datachannel = { git = "https://github.com/ethereum/kps.git", rev = "935135b09a1b0150d34b59d6df30326e5fa59ed2" }

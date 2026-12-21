@@ -1,0 +1,107 @@
+[package]
+name = "arti-anon-rpc-worker"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+authors = ["The Tor Project, Inc."]
+license = "MIT OR Apache-2.0"
+description = "An anon-rpc worker that serves fetch calls over Tor, built as WebAssembly"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Core arti-client (no bridge/PT needed: relays are reached through a gateway)
+arti-client = { path = "../arti-client", version = "0.48.0", default-features = false, features = [
+    "experimental-api",
+    # `.onion` connections. Pulls in tor-hsclient + tor-hscrypto and costs
+    # ~190 KB gzip (~11%) in the embedding entry points, unconditionally —
+    # whether or not a caller ever dials one. The CDN entry point is unaffected
+    # in JS terms; its growth is in the fetched wasm.
+    "onion-service-client",
+]}
+tor-rtcompat = { path = "../tor-rtcompat", version = "0.48.0", default-features = false }
+tor-persist = { path = "../tor-persist", version = "0.48.0", default-features = false }
+tor-dirmgr = { path = "../tor-dirmgr", version = "0.48.0", default-features = false, features = ["zstd-wasm"] }
+tor-llcrypto = { path = "../tor-llcrypto", version = "0.48.0" }
+tor-netdoc = { path = "../tor-netdoc", version = "0.48.0" }
+tor-checkable = { path = "../tor-checkable", version = "0.48.0" }
+tor-async-utils = { path = "../tor-async-utils", version = "0.48.0" }
+# Used by the WASM runtime (src/runtime.rs), moved here from tor-rtcompat::wasm.
+tor-general-addr = { path = "../tor-general-addr", version = "0.48.0" }
+web-time-compat = { path = "../web-time-compat", version = "0.3.1" }
+digest = "0.11"
+# Decompresses zstd fast-bootstrap archives (bootstrap.zip.zst).
+ruzstd = "0.9.1"
+
+# TLS for HTTPS over DataStream (rustls with pure-Rust crypto for WASM)
+futures-rustls = { version = "0.26", default-features = false, features = ["tls12", "logging"] }
+rustls-rustcrypto = "0.0.2-alpha"
+webpki-roots = "1.0.10"
+rustls-pki-types = { version = "1", features = ["web"] }
+
+# HTTP support
+http = "1.1"
+url = "2.5"
+
+# WASM bindings
+send_wrapper = "0.6"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3.69", features = [
+    "AbortSignal",
+    "console",
+    "Headers",
+    "ReadableStream",
+    "ReadableStreamDefaultReader",
+    "Response",
+    "ResponseInit",
+    "WritableStream",
+    "WritableStreamDefaultWriter",
+] }
+wasm-streams = "0.4"
+serde-wasm-bindgen = "0.6"
+
+# Async runtime
+futures = "0.3"
+gloo-timers = { version = "0.3", features = ["futures"] }
+async-trait = "0.1.54"
+void = "1"
+
+# Logging
+tracing = "0.1"
+tracing-wasm = "0.2"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry"] }
+
+# Error handling
+console_error_panic_hook = "0.1"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+hex = "0.4"
+
+# Random number generation — wasm32 only. These MUST be target-gated: in the
+# workspace, Cargo feature unification would otherwise force the JS randomness
+# backend onto the native gateway crate (which needs OS primitives).
+# These entries aren't used directly in code. As the WASM binary root, tor-js
+# must enable the JS backend feature on every getrandom version in the dep
+# graph, because getrandom needs to call crypto.getRandomValues() on WASM
+# instead of OS primitives. Cargo's feature unification propagates the feature
+# to all transitive users of each version. Three versions are needed because
+# different parts of the dep graph haven't converged yet:
+#   0.2 (js):     rand_core 0.6.4 → getrandom 0.2  (rustls-rustcrypto + tor-llcrypto's rand_core_06 compat alias)
+#   0.3 (wasm_js): tor-basic-utils, uuid, rand_core 0.9.x, etc.
+#   0.4 (wasm_js): tor-bytes and tor-llcrypto list it directly under [target.wasm32-unknown-unknown.dependencies]
+# consolidate on 0.4 once older versions are gone:
+#   drop 0.2 once rustls-rustcrypto updates to rand_core 0.9+ and tor-llcrypto drops rand_core_06;
+#   drop 0.3 once tor-basic-utils, uuid, etc. update to getrandom 0.4.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom_02 = { package = "getrandom", version = "0.2", features = ["js"] }
+getrandom_03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
+getrandom_04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
+
+[dev-dependencies]
+wasm-bindgen-test = "0.3"
